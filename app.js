@@ -22,7 +22,7 @@ function defaultProgress() {
 function defaultAiConfig() {
   return {
     provider: 'gemini',
-    model: 'gemini-2.5-flash',
+    model: 'gemini-4-hydrogen',
     apiKey: '',
     customUrl: ''
   };
@@ -1413,18 +1413,18 @@ async function callLlmApi(promptText, cfg = aiConfig) {
     ? (cfg.customUrl || '').trim()
     : 'https://api.openai.com/v1/chat/completions';
   if (!endpoint) throw new Error('カスタムAPIのエンドポイントURLを入力してください。');
-  const model = (cfg.model || 'gpt-4o-mini').trim();
+  const model = (cfg.model || 'gpt-6.2-sol').trim();
 
-  const makeReq = async (useJsonFormat) => {
+  const makeReq = async (opts) => {
     const body = {
       model,
-      temperature: 0.3,
       messages: [
         { role: 'system', content: 'You are an expert AWS CLF-C02 instructor. Always reply in valid Japanese JSON.' },
         { role: 'user', content: promptText }
       ]
     };
-    if (useJsonFormat) body.response_format = { type: 'json_object' };
+    if (opts.temp) body.temperature = 0.3;
+    if (opts.json) body.response_format = { type: 'json_object' };
     return fetch(endpoint, {
       method: 'POST',
       headers: {
@@ -1435,9 +1435,12 @@ async function callLlmApi(promptText, cfg = aiConfig) {
     });
   };
 
-  let resp = await makeReq(true);
-  if (!resp.ok && resp.status === 400 && cfg.provider === 'custom') {
-    resp = await makeReq(false);
+  let resp = await makeReq({ temp: true, json: true });
+  if (!resp.ok && resp.status === 400) {
+    resp = await makeReq({ temp: false, json: true });
+  }
+  if (!resp.ok && resp.status === 400) {
+    resp = await makeReq({ temp: false, json: false });
   }
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
@@ -2132,25 +2135,64 @@ function closeConfirmDialog() {
 }
 
 // AI Settings Modal
+const MODEL_PRESETS = {
+  gemini: [
+    { id: 'gemini-4-carbon', label: 'Gemini 4 Carbon（最上位）' },
+    { id: 'gemini-4-neon', label: 'Gemini 4 Neon（上位・高速）' },
+    { id: 'gemini-4-hydrogen', label: 'Gemini 4 Hydrogen（標準）' },
+    { id: 'gemini-3.8-flash', label: 'Gemini 3.8 Flash' },
+    { id: 'gemini-3.5-flash-lite', label: '3.5 Flash-Lite（最安）' }
+  ],
+  openai: [
+    { id: 'gpt-6.3-astra', label: 'GPT-6.3 Astra（最上位）' },
+    { id: 'gpt-6.2-sol', label: 'GPT-6.2 Sol（標準）' },
+    { id: 'gpt-6.1-terra', label: 'GPT-6.1 Terra（高速）' },
+    { id: 'gpt-6-luna', label: 'GPT-6 Luna（最安）' }
+  ],
+  custom: []
+};
+
+function selectModelPreset(modelId) {
+  const input = document.getElementById('ai-model');
+  if (input) input.value = modelId;
+  renderModelPresets();
+}
+
+function renderModelPresets() {
+  const prov = document.getElementById('ai-provider').value;
+  const wrap = document.getElementById('ai-model-presets');
+  const curr = (document.getElementById('ai-model').value || '').trim();
+  const list = MODEL_PRESETS[prov] || [];
+  if (!wrap) return;
+  wrap.innerHTML = list.map(m => `
+    <button type="button" onclick="selectModelPreset('${m.id}')" class="pill ${curr === m.id ? 'active' : ''}">${m.label}</button>
+  `).join('');
+}
+
 function syncAiModalFields() {
   const prov = document.getElementById('ai-provider').value;
   document.getElementById('ai-custom-url-wrap').style.display = prov === 'custom' ? 'block' : 'none';
   const hint = document.getElementById('ai-model-hint');
   const modelInput = document.getElementById('ai-model');
   if (prov === 'gemini') {
-    hint.innerHTML = '例：<code>gemini-2.5-flash</code>（無料枠あり・高速） / <code>gemini-2.5-pro</code>';
-    if (!modelInput.value || modelInput.value.startsWith('gpt-')) modelInput.value = 'gemini-2.5-flash';
+    hint.innerHTML = '上位推論は <code>gemini-4-carbon</code> / <code>gemini-4-neon</code>、バランスは <code>gemini-4-hydrogen</code> がおすすめ';
+    if (!modelInput.value || modelInput.value.startsWith('gpt-') || modelInput.value === 'gemini-2.5-flash') {
+      modelInput.value = 'gemini-4-hydrogen';
+    }
   } else if (prov === 'openai') {
-    hint.innerHTML = '例：<code>gpt-4o-mini</code>（高速・低コスト） / <code>gpt-4o</code>';
-    if (!modelInput.value || modelInput.value.startsWith('gemini-')) modelInput.value = 'gpt-4o-mini';
+    hint.innerHTML = '最上位は <code>gpt-6.3-astra</code>、普段使いは <code>gpt-6.2-sol</code> / <code>gpt-6.1-terra</code> がおすすめ';
+    if (!modelInput.value || modelInput.value.startsWith('gemini-')) {
+      modelInput.value = 'gpt-6.2-sol';
+    }
   } else {
-    hint.innerHTML = 'OpenRouter / Groq などの互換モデルIDを入力してください';
+    hint.innerHTML = 'OpenRouter / Groq などの互換モデルIDを直接入力してください';
   }
+  renderModelPresets();
 }
 
 function openAiModal(noticeMsg = '') {
   document.getElementById('ai-provider').value = aiConfig.provider || 'gemini';
-  document.getElementById('ai-model').value = aiConfig.model || 'gemini-2.5-flash';
+  document.getElementById('ai-model').value = aiConfig.model || 'gemini-4-hydrogen';
   document.getElementById('ai-apikey').value = aiConfig.apiKey || '';
   document.getElementById('ai-custom-url').value = aiConfig.customUrl || '';
   syncAiModalFields();

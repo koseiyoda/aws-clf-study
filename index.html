@@ -104,9 +104,10 @@
           <input id="ai-custom-url" type="url" class="input" placeholder="https://openrouter.ai/api/v1/chat/completions" />
         </div>
         <div>
-          <label for="ai-model" class="t-xs bold muted" style="display:block; margin-bottom:4px;">モデル名</label>
-          <input id="ai-model" type="text" class="input" placeholder="gemini-2.5-flash" />
-          <p id="ai-model-hint" class="t-xs muted" style="margin:4px 0 0;">例：<code>gemini-2.5-flash</code>（高速・低コスト） / <code>gemini-2.5-pro</code></p>
+          <label for="ai-model" class="t-xs bold muted" style="display:block; margin-bottom:4px;">モデル名（タップで上位モデルを選択・手入力も可）</label>
+          <div id="ai-model-presets" class="row-wrap" style="margin-bottom:6px; gap:6px;"></div>
+          <input id="ai-model" type="text" class="input" placeholder="gemini-4-hydrogen" />
+          <p id="ai-model-hint" class="t-xs muted" style="margin:4px 0 0;"></p>
         </div>
         <div>
           <label for="ai-apikey" class="t-xs bold muted" style="display:block; margin-bottom:4px;">APIキー</label>
