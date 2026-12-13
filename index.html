@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>AWS CLF-C02 ゼロから合格マスター</title>
+  <meta name="description" content="完全初心者からAWS Certified Cloud Practitioner (CLF-C02) 合格まで導くiPhone・オフライン・AI採点対応オールインワン学習アプリ" />
+  <!-- iPhone / iOS PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="AWS CLF対策" />
+  <meta name="theme-color" content="#0f172a" media="(prefers-color-scheme: dark)" />
+  <meta name="theme-color" content="#f6f8fb" media="(prefers-color-scheme: light)" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="apple-touch-icon" href="./icon-192.png" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <!-- Offline Status Banner -->
+  <div id="offline-banner" class="offline-banner">
+    オフラインモード中：教科書・図鑑・暗記カード・ドリル・模擬試験・キーワード採点はそのまま使えます
+  </div>
+
+  <!-- Sticky Header -->
+  <header class="app-header">
+    <div class="container">
+      <div class="header-row">
+        <div class="brand">
+          <div class="brand-badge" aria-hidden="true">CLF</div>
+          <div style="min-width:0;">
+            <h1 class="brand-title">AWS CLF-C02 ゼロから合格マスター</h1>
+            <p class="brand-sub">2026年最新シラバス対応 • オフライン & AI自由記述採点</p>
+          </div>
+        </div>
+        <div class="header-actions">
+          <div class="score-pill">
+            <span class="muted">予測</span>
+            <strong id="header-score" class="tabular">---</strong>
+            <span class="muted">/1000</span>
+          </div>
+          <button id="btn-theme" type="button" class="icon-btn" title="ライト/ダーク切替" aria-label="テーマ切替">◐</button>
+          <button id="btn-ai-modal" type="button" class="icon-btn" title="AI採点API設定">AI設定</button>
+          <button id="btn-data-modal" type="button" class="icon-btn" title="学習進捗の保存・復元">進捗</button>
+        </div>
+      </div>
+
+      <!-- Top Horizontal Tab Bar -->
+      <nav aria-label="メインナビゲーション" class="top-nav">
+        <button data-tab="roadmap" type="button" class="tab-btn active">ロードマップ</button>
+        <button data-tab="lessons" type="button" class="tab-btn">教科書(12)</button>
+        <button data-tab="services" type="button" class="tab-btn">図鑑＆比較</button>
+        <button data-tab="flashcards" type="button" class="tab-btn">暗記カード</button>
+        <button data-tab="drill" type="button" class="tab-btn">ドリル(70)</button>
+        <button data-tab="output" type="button" class="tab-btn">アウトプット道場(AI)</button>
+        <button data-tab="exam" type="button" class="tab-btn">模擬試験</button>
+      </nav>
+    </div>
+  </header>
+
+  <!-- Main View -->
+  <main id="app-main" class="app-main container"></main>
+
+  <!-- Mobile Bottom Bar (iPhone one-hand shortcut) -->
+  <nav aria-label="モバイルショートカット" class="bottom-nav">
+    <button data-tab="roadmap" type="button" class="bottom-nav-btn active">
+      <span class="b-ico" aria-hidden="true">🧭</span><span>ホーム</span>
+    </button>
+    <button data-tab="lessons" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">📘</span><span>教科書</span>
+    </button>
+    <button data-tab="drill" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">⚡</span><span>ドリル</span>
+    </button>
+    <button data-tab="output" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">✍️</span><span>AI採点</span>
+    </button>
+    <button data-tab="exam" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">🎯</span><span>模試</span>
+    </button>
+  </nav>
+
+  <!-- AI Grading Settings Modal -->
+  <div id="ai-modal" class="modal-backdrop">
+    <div class="modal-box stack-4">
+      <div class="row-between">
+        <h2 class="t-lg bold" style="margin:0;">LLM採点設定（アウトプット道場）</h2>
+        <button id="btn-close-ai-modal" type="button" class="btn-ghost t-xs bold">閉じる</button>
+      </div>
+      <div class="callout callout-primary t-xs">
+        <strong>プライバシー保護：</strong>入力したAPIキーはあなたの端末（ブラウザの <code>localStorage</code>）にのみ保存され、GitHubや外部サーバーには一切送信・保存されません。
+      </div>
+      <div class="stack-3">
+        <div>
+          <label for="ai-provider" class="t-xs bold muted" style="display:block; margin-bottom:4px;">プロバイダー</label>
+          <select id="ai-provider" class="select">
+            <option value="gemini">Google Gemini API（おすすめ・無料枠あり）</option>
+            <option value="openai">OpenAI API（GPT-4o mini / GPT-4o）</option>
+            <option value="custom">OpenAI互換カスタムAPI（OpenRouter / Groq 等）</option>
+          </select>
+        </div>
+        <div id="ai-custom-url-wrap" style="display:none;">
+          <label for="ai-custom-url" class="t-xs bold muted" style="display:block; margin-bottom:4px;">エンドポイントURL</label>
+          <input id="ai-custom-url" type="url" class="input" placeholder="https://openrouter.ai/api/v1/chat/completions" />
+        </div>
+        <div>
+          <label for="ai-model" class="t-xs bold muted" style="display:block; margin-bottom:4px;">モデル名</label>
+          <input id="ai-model" type="text" class="input" placeholder="gemini-2.5-flash" />
+          <p id="ai-model-hint" class="t-xs muted" style="margin:4px 0 0;">例：<code>gemini-2.5-flash</code>（高速・低コスト） / <code>gemini-2.5-pro</code></p>
+        </div>
+        <div>
+          <label for="ai-apikey" class="t-xs bold muted" style="display:block; margin-bottom:4px;">APIキー</label>
+          <input id="ai-apikey" type="password" autocomplete="off" class="input" placeholder="AIza... または sk-..." />
+          <p class="t-xs muted" style="margin:4px 0 0;">※APIキーなしでも「オフライン自動採点」と「ChatGPT/Gemini用プロンプトコピー」が無料で使えます。</p>
+        </div>
+      </div>
+      <div id="ai-modal-feedback" class="t-xs bold" style="display:none;"></div>
+      <div class="row-wrap" style="justify-content:flex-end;">
+        <button id="btn-clear-ai" type="button" class="btn btn-outline btn-sm text-error">キー削除</button>
+        <button id="btn-test-ai" type="button" class="btn btn-outline btn-sm">接続テスト</button>
+        <button id="btn-save-ai" type="button" class="btn btn-primary btn-sm">設定を保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Backup Modal -->
+  <div id="data-modal" class="modal-backdrop">
+    <div class="modal-box stack-4">
+      <div class="row-between">
+        <h2 class="t-lg bold" style="margin:0;">学習進捗の管理</h2>
+        <button id="btn-close-modal" type="button" class="btn-ghost t-xs bold">閉じる</button>
+      </div>
+      <p class="t-xs muted" style="margin:0;">
+        進捗データはこの端末に自動保存されます。iPhoneとPC間で進捗を引き継ぎたい場合はJSONで書き出し・復元できます（APIキーは安全のためJSONに含まれません）。
+      </p>
+      <div class="stack-2">
+        <button id="btn-export-json" type="button" class="btn btn-primary btn-full">進捗データをJSONで保存</button>
+        <label class="btn btn-outline btn-full" style="cursor:pointer;">
+          JSONバックアップから復元
+          <input id="input-import-json" type="file" accept=".json" style="display:none;" />
+        </label>
+        <button id="btn-reset-progress" type="button" class="btn btn-outline btn-full text-error">すべての学習進捗を初期化</button>
+      </div>
+      <div id="modal-feedback" class="t-xs bold" style="display:none;"></div>
+    </div>
+  </div>
+
+  <!-- Custom Confirm Modal -->
+  <div id="confirm-modal" class="modal-backdrop">
+    <div class="modal-box stack-4" style="max-width:380px;">
+      <h2 id="confirm-title" class="t-lg bold" style="margin:0;">確認</h2>
+      <p id="confirm-message" class="t-sm muted" style="margin:0;"></p>
+      <div class="row" style="justify-content:flex-end;">
+        <button id="confirm-cancel" type="button" class="btn btn-outline btn-sm">キャンセル</button>
+        <button id="confirm-ok" type="button" class="btn btn-primary btn-sm">実行する</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./data.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>
