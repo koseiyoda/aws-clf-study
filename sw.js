@@ -1,4 +1,4 @@
-const CACHE_NAME = 'aws-clf-master-v2';
+const CACHE_NAME = 'aws-clf-master-v3';
 const ASSETS = [
   './',
   './index.html',

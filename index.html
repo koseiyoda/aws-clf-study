@@ -29,7 +29,10 @@
         <div class="brand">
           <div class="brand-badge" aria-hidden="true">CLF</div>
           <div style="min-width:0;">
-            <h1 class="brand-title">AWS CLF-C02 ゼロから合格マスター</h1>
+            <h1 class="brand-title">
+              <span class="brand-title-short">AWS CLF対策</span>
+              <span class="brand-title-full">AWS CLF-C02 ゼロから合格マスター</span>
+            </h1>
             <p class="brand-sub">2026年最新シラバス対応 • オフライン & AI自由記述採点</p>
           </div>
         </div>
@@ -45,7 +48,7 @@
         </div>
       </div>
 
-      <!-- Top Horizontal Tab Bar -->
+      <!-- Desktop/Tablet Top Tab Bar (hidden on mobile where bottom bar + sub-segment handles all tabs) -->
       <nav aria-label="メインナビゲーション" class="top-nav">
         <button data-tab="roadmap" type="button" class="tab-btn active">ロードマップ</button>
         <button data-tab="lessons" type="button" class="tab-btn">教科書(12)</button>
@@ -61,21 +64,21 @@
   <!-- Main View -->
   <main id="app-main" class="app-main container"></main>
 
-  <!-- Mobile Bottom Bar (iPhone one-hand shortcut) -->
-  <nav aria-label="モバイルショートカット" class="bottom-nav">
-    <button data-tab="roadmap" type="button" class="bottom-nav-btn active">
+  <!-- Mobile Bottom Bar (iPhone one-hand navigation covering all 7 features) -->
+  <nav aria-label="モバイルナビゲーション" class="bottom-nav">
+    <button data-tab="roadmap" data-group="roadmap" type="button" class="bottom-nav-btn active">
       <span class="b-ico" aria-hidden="true">🧭</span><span>ホーム</span>
     </button>
-    <button data-tab="lessons" type="button" class="bottom-nav-btn">
-      <span class="b-ico" aria-hidden="true">📘</span><span>教科書</span>
+    <button data-tab="lessons" data-group="learn" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">📘</span><span>学ぶ</span>
     </button>
-    <button data-tab="drill" type="button" class="bottom-nav-btn">
-      <span class="b-ico" aria-hidden="true">⚡</span><span>ドリル</span>
+    <button data-tab="drill" data-group="practice" type="button" class="bottom-nav-btn">
+      <span class="b-ico" aria-hidden="true">⚡</span><span>演習</span>
     </button>
-    <button data-tab="output" type="button" class="bottom-nav-btn">
+    <button data-tab="output" data-group="output" type="button" class="bottom-nav-btn">
       <span class="b-ico" aria-hidden="true">✍️</span><span>AI採点</span>
     </button>
-    <button data-tab="exam" type="button" class="bottom-nav-btn">
+    <button data-tab="exam" data-group="exam" type="button" class="bottom-nav-btn">
       <span class="b-ico" aria-hidden="true">🎯</span><span>模試</span>
     </button>
   </nav>

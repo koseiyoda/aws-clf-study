@@ -119,7 +119,8 @@ const ui = {
   examRemainingSec: 0,
   examTimerId: null,
   examResult: null,
-  examReviewFilter: 'all'
+  examReviewFilter: 'all',
+  examNavOpen: false
 };
 
 // =========================================================================
@@ -131,6 +132,119 @@ function escapeHtml(str) {
     .replace(/</g, '&lt;')
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;');
+}
+
+/**
+ * Renders a standard table on desktop (>=768px) and structured vertical cards on mobile (<768px),
+ * eliminating cramped multi-column text wrapping on iPhone screens.
+ */
+function renderResponsiveTable(headers, rows, opts = {}) {
+  const accentSecond = opts.accentSecond !== false;
+  const whiteCard = !!opts.whiteCard;
+  const cardCls = whiteCard ? 'm-row-card m-row-card-white' : 'm-row-card';
+
+  const desktopHtml = `
+    <div class="table-wrap desktop-table">
+      <table>
+        <thead>
+          <tr>${headers.map(h => `<th>${h}</th>`).join('')}</tr>
+        </thead>
+        <tbody>
+          ${rows.map(row => `
+            <tr>${row.map((cell, ci) => {
+              const cls = ci === 0 ? 'bold' : (ci === 1 && opts.desktopAccentSecond ? 'bold text-primary' : (ci === 2 && opts.desktopMutedThird ? 'muted' : ''));
+              const style = ci === 0 && opts.desktopNoWrapFirst ? ' style="white-space:nowrap;"' : '';
+              return `<td class="${cls}"${style}>${cell}</td>`;
+            }).join('')}</tr>
+          `).join('')}
+        </tbody>
+      </table>
+    </div>
+  `;
+
+  const mobileHtml = `
+    <div class="m-table-cards">
+      ${rows.map(row => {
+        const title = row[0] || '';
+        if (row.length === 4) {
+          // 4-column table (e.g. Support plans): Title + compact meta pills for cols 2&3 + full description for col 4
+          return `
+            <div class="${cardCls}">
+              <div class="m-row-title">${title}</div>
+              <div class="m-row-meta">
+                <span class="badge soft-primary">${headers[1]}：${row[1]}</span>
+                <span class="badge soft-muted">${headers[2]}：${row[2]}</span>
+              </div>
+              <div class="m-row-field">
+                <span class="m-row-label">${headers[3]}</span>
+                <div class="m-row-value">${row[3]}</div>
+              </div>
+            </div>
+          `;
+        }
+        if (row.length === 3) {
+          return `
+            <div class="${cardCls}">
+              <div class="m-row-title">${title}</div>
+              <div class="m-row-field">
+                <span class="m-row-label">${headers[1]}</span>
+                <div class="${accentSecond ? 'm-row-value-accent' : 'm-row-value'}">${row[1]}</div>
+              </div>
+              <div class="m-row-field">
+                <span class="m-row-label">${headers[2]}</span>
+                <div class="m-row-value">${row[2]}</div>
+              </div>
+            </div>
+          `;
+        }
+        // 2-column or generic
+        return `
+          <div class="${cardCls}">
+            <div class="m-row-title">${title}</div>
+            ${row.slice(1).map((cell, idx) => `
+              <div class="m-row-field">
+                <span class="m-row-label">${headers[idx + 1] || ''}</span>
+                <div class="m-row-value">${cell}</div>
+              </div>
+            `).join('')}
+          </div>
+        `;
+      }).join('')}
+    </div>
+  `;
+
+  return desktopHtml + mobileHtml;
+}
+
+function renderMobileSubnav() {
+  if (ui.tab === 'lessons' || ui.tab === 'services') {
+    const isLessons = ui.tab === 'lessons';
+    const isCatalog = ui.tab === 'services' && ui.serviceSubTab === 'catalog';
+    const isCompare = ui.tab === 'services' && ui.serviceSubTab === 'compare';
+    return `
+      <div class="mobile-subnav cols-3" role="tablist" aria-label="学習コンテンツ切替">
+        <button type="button" onclick="switchTab('lessons')" class="${isLessons ? 'active' : ''}">教科書(12)</button>
+        <button type="button" onclick="openServicesSub('catalog')" class="${isCatalog ? 'active' : ''}">図鑑(${SERVICES.length})</button>
+        <button type="button" onclick="openServicesSub('compare')" class="${isCompare ? 'active' : ''}">激似比較</button>
+      </div>
+    `;
+  }
+  if (ui.tab === 'drill' || ui.tab === 'flashcards') {
+    return `
+      <div class="mobile-subnav cols-2" role="tablist" aria-label="演習モード切替">
+        <button type="button" onclick="switchTab('drill')" class="${ui.tab === 'drill' ? 'active' : ''}">分野別ドリル(${QUESTIONS.length})</button>
+        <button type="button" onclick="switchTab('flashcards')" class="${ui.tab === 'flashcards' ? 'active' : ''}">暗記カード(${FLASHCARDS.length})</button>
+      </div>
+    `;
+  }
+  return '';
+}
+
+function openServicesSub(sub) {
+  ui.tab = 'services';
+  ui.serviceSubTab = sub;
+  render();
+  window.scrollTo(0, 0);
 }
 
 function arraysEqualSorted(a, b) {
@@ -492,45 +606,81 @@ function renderSharedResponsibilityWidget() {
 
 function renderGlobalInfraSvg() {
   return `
-    <div class="subcard p-4 stack-2" style="overflow-x:auto;">
+    <div class="subcard p-4 stack-2">
       <div class="t-xs bold text-primary">図解：AWSグローバルインフラの3階層（マルチAZで高可用性）</div>
-      <svg viewBox="0 0 680 230" style="width:100%; min-width:520px; height:auto;" role="img" aria-label="AWSグローバルインフラ構造図">
-        <rect x="12" y="14" width="440" height="202" rx="12" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="6 4"/>
-        <text x="28" y="38" fill="var(--primary)" font-size="13" font-weight="700">AWS リージョン（例：東京 ap-northeast-1）</text>
-        <text x="28" y="56" fill="var(--text-muted)" font-size="12">独立した地理的エリア（データ主権・法規制の単位）</text>
+      <!-- Mobile Vertical Visual (no horizontal scroll on iPhone) -->
+      <div class="infra-mobile">
+        <div class="infra-box-region">
+          <div class="t-sm bold text-primary">AWS リージョン（例：東京）</div>
+          <div class="t-xs muted" style="margin-top:2px;">独立した地理的エリア（法規制・データ主権の単位）</div>
+          <div class="infra-az-grid">
+            <div class="infra-az-card">
+              <div class="t-xs bold">AZ-a</div>
+              <div class="t-xs muted" style="margin-top:2px;">独立DC</div>
+              <div class="badge soft-primary" style="margin-top:6px; font-size:11px;">EC2/RDS</div>
+            </div>
+            <div class="infra-az-card">
+              <div class="t-xs bold">AZ-c</div>
+              <div class="t-xs muted" style="margin-top:2px;">電源分離</div>
+              <div class="badge soft-primary" style="margin-top:6px; font-size:11px;">EC2/RDS</div>
+            </div>
+            <div class="infra-az-card">
+              <div class="t-xs bold">AZ-d</div>
+              <div class="t-xs muted" style="margin-top:2px;">光回線接続</div>
+              <div class="badge soft-primary" style="margin-top:6px; font-size:11px;">冗長待機</div>
+            </div>
+          </div>
+        </div>
+        <div class="infra-arrow">↓ 世界中のキャッシュ拠点へ高速配信 ↓</div>
+        <div class="infra-box-edge">
+          <div class="row-between">
+            <span class="t-sm bold text-success">エッジロケーション</span>
+            <span class="badge soft-success">CloudFront CDN</span>
+          </div>
+          <div class="t-xs muted" style="margin-top:4px;">世界数百拠点に画像・動画をキャッシュして、ユーザーに最も近い場所から低遅延で配信します。</div>
+        </div>
+      </div>
 
-        <rect x="28" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-        <text x="42" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-a</text>
-        <text x="42" y="118" fill="var(--text-muted)" font-size="12">独立データ</text>
-        <text x="42" y="135" fill="var(--text-muted)" font-size="12">センター群</text>
-        <rect x="42" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
-        <text x="54" y="171" fill="var(--text)" font-size="12" font-weight="600">EC2 / RDS</text>
+      <!-- Desktop Wide SVG -->
+      <div class="infra-desktop" style="overflow-x:auto;">
+        <svg viewBox="0 0 680 230" style="width:100%; min-width:520px; height:auto;" role="img" aria-label="AWSグローバルインフラ構造図">
+          <rect x="12" y="14" width="440" height="202" rx="12" fill="none" stroke="var(--primary)" stroke-width="2" stroke-dasharray="6 4"/>
+          <text x="28" y="38" fill="var(--primary)" font-size="13" font-weight="700">AWS リージョン（例：東京 ap-northeast-1）</text>
+          <text x="28" y="56" fill="var(--text-muted)" font-size="12">独立した地理的エリア（データ主権・法規制の単位）</text>
 
-        <rect x="170" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-        <text x="184" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-c</text>
-        <text x="184" y="118" fill="var(--text-muted)" font-size="12">電源・冷却を</text>
-        <text x="184" y="135" fill="var(--text-muted)" font-size="12">物理的に分離</text>
-        <rect x="184" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
-        <text x="196" y="171" fill="var(--text)" font-size="12" font-weight="600">EC2 / RDS</text>
+          <rect x="28" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text x="42" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-a</text>
+          <text x="42" y="118" fill="var(--text-muted)" font-size="12">独立データ</text>
+          <text x="42" y="135" fill="var(--text-muted)" font-size="12">センター群</text>
+          <rect x="42" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
+          <text x="54" y="171" fill="var(--text)" font-size="12" font-weight="600">EC2 / RDS</text>
 
-        <rect x="312" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
-        <text x="326" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-d</text>
-        <text x="326" y="118" fill="var(--text-muted)" font-size="12">高速光回線で</text>
-        <text x="326" y="135" fill="var(--text-muted)" font-size="12">低遅延接続</text>
-        <rect x="326" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
-        <text x="338" y="171" fill="var(--text)" font-size="12" font-weight="600">冗長スタンバイ</text>
+          <rect x="170" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text x="184" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-c</text>
+          <text x="184" y="118" fill="var(--text-muted)" font-size="12">電源・冷却を</text>
+          <text x="184" y="135" fill="var(--text-muted)" font-size="12">物理的に分離</text>
+          <rect x="184" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
+          <text x="196" y="171" fill="var(--text)" font-size="12" font-weight="600">EC2 / RDS</text>
 
-        <line x1="452" y1="115" x2="486" y2="115" stroke="var(--success)" stroke-width="2.5"/>
-        <polygon points="486,109 498,115 486,121" fill="var(--success)"/>
+          <rect x="312" y="74" width="124" height="124" rx="8" fill="var(--surface)" stroke="var(--border-strong)" stroke-width="1.5"/>
+          <text x="326" y="98" fill="var(--text)" font-size="12" font-weight="700">AZ-d</text>
+          <text x="326" y="118" fill="var(--text-muted)" font-size="12">高速光回線で</text>
+          <text x="326" y="135" fill="var(--text-muted)" font-size="12">低遅延接続</text>
+          <rect x="326" y="152" width="96" height="30" rx="5" fill="var(--primary)" opacity="0.16"/>
+          <text x="338" y="171" fill="var(--text)" font-size="12" font-weight="600">冗長スタンバイ</text>
 
-        <rect x="502" y="34" width="166" height="162" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="2"/>
-        <text x="518" y="60" fill="var(--success)" font-size="13" font-weight="700">エッジロケーション</text>
-        <text x="518" y="82" fill="var(--text-muted)" font-size="12">世界中に数百拠点</text>
-        <rect x="518" y="98" width="134" height="34" rx="6" fill="var(--success)" opacity="0.15"/>
-        <text x="528" y="119" fill="var(--text)" font-size="12" font-weight="600">CloudFront CDN</text>
-        <text x="518" y="156" fill="var(--text-muted)" font-size="12">画像・動画をユーザー</text>
-        <text x="518" y="174" fill="var(--text-muted)" font-size="12">近くでキャッシュ配信</text>
-      </svg>
+          <line x1="452" y1="115" x2="486" y2="115" stroke="var(--success)" stroke-width="2.5"/>
+          <polygon points="486,109 498,115 486,121" fill="var(--success)"/>
+
+          <rect x="502" y="34" width="166" height="162" rx="10" fill="var(--surface)" stroke="var(--success)" stroke-width="2"/>
+          <text x="518" y="60" fill="var(--success)" font-size="13" font-weight="700">エッジロケーション</text>
+          <text x="518" y="82" fill="var(--text-muted)" font-size="12">世界中に数百拠点</text>
+          <rect x="518" y="98" width="134" height="34" rx="6" fill="var(--success)" opacity="0.15"/>
+          <text x="528" y="119" fill="var(--text)" font-size="12" font-weight="600">CloudFront CDN</text>
+          <text x="518" y="156" fill="var(--text-muted)" font-size="12">画像・動画をユーザー</text>
+          <text x="518" y="174" fill="var(--text-muted)" font-size="12">近くでキャッシュ配信</text>
+        </svg>
+      </div>
     </div>
   `;
 }
@@ -559,7 +709,7 @@ function renderLessons() {
                   <span class="step-circle ${done ? 'done' : 'soft-muted'}">${done ? '✓' : l.step.replace('Lesson ', '')}</span>
                   <div style="flex:1; min-width:0;">
                     <div class="t-xs muted">D${l.domain} • ${l.duration}</div>
-                    <div class="t-sm bold ${active ? 'text-primary' : ''}" style="line-height:1.35; margin-top:2px;">${l.title}</div>
+                    <div class="t-sm bold ${active ? 'text-primary' : ''}" style="line-height:1.4; margin-top:2px;">${l.title}</div>
                   </div>
                 </button>
               `;
@@ -587,7 +737,7 @@ function renderLessons() {
 
           <div class="callout callout-primary stack-2">
             <div class="t-xs bold text-primary">ゼロからわかる「たとえ話」</div>
-            <div class="t-sm">${lesson.analogy}</div>
+            <div class="lesson-prose">${lesson.analogy}</div>
           </div>
 
           ${lesson.interactive === 'shared-responsibility' ? renderSharedResponsibilityWidget() : ''}
@@ -599,18 +749,7 @@ function renderLessons() {
                 return `
                   <div class="stack-2">
                     <h3 class="t-base bold" style="margin:0;">${sec.heading}</h3>
-                    <div class="table-wrap">
-                      <table>
-                        <thead>
-                          <tr>${sec.headers.map(h => `<th>${h}</th>`).join('')}</tr>
-                        </thead>
-                        <tbody>
-                          ${sec.rows.map(row => `
-                            <tr>${row.map((cell, ci) => `<td class="${ci === 0 ? 'bold' : ''}">${cell}</td>`).join('')}</tr>
-                          `).join('')}
-                        </tbody>
-                      </table>
-                    </div>
+                    ${renderResponsiveTable(sec.headers, sec.rows, { accentSecond: true })}
                   </div>
                 `;
               }
@@ -618,7 +757,7 @@ function renderLessons() {
                 <div class="stack-2">
                   <h3 class="t-base bold" style="margin:0;">${sec.heading}</h3>
                   <div class="stack-2">
-                    ${sec.items.map(it => `<div class="subcard p-3 t-sm">${it}</div>`).join('')}
+                    ${sec.items.map(it => `<div class="subcard p-3 lesson-prose">${it}</div>`).join('')}
                   </div>
                 </div>
               `;
@@ -627,7 +766,7 @@ function renderLessons() {
 
           <div class="callout callout-warning stack-2">
             <div class="t-xs bold text-warning">試験の決め手・暗記ポイント</div>
-            <div class="t-sm">${lesson.tip}</div>
+            <div class="lesson-prose">${lesson.tip}</div>
           </div>
 
           <!-- Mini Quiz -->
@@ -707,12 +846,12 @@ function renderServices() {
   return `
     <div class="stack-4 fade-in">
       <div class="row-between">
-        <div class="segmented">
+        <div class="segmented desktop-table">
           <button type="button" onclick="setServiceSubTab('catalog')" class="${ui.serviceSubTab === 'catalog' ? 'active' : ''}">サービス図鑑 (${SERVICES.length})</button>
           <button type="button" onclick="setServiceSubTab('compare')" class="${ui.serviceSubTab === 'compare' ? 'active' : ''}">激似比較シート (${COMPARISONS.length})</button>
         </div>
         ${ui.serviceSubTab === 'catalog' ? `
-          <div style="width:100%; max-width:300px;">
+          <div style="width:100%; max-width:340px;">
             <input id="service-search-input" type="search" value="${escapeHtml(ui.serviceQuery)}" oninput="onServiceSearch(this.value)" placeholder="検索（例: DDoS, 暗号化, S3）" class="input" style="padding:8px 12px;" />
           </div>
         ` : ''}
@@ -752,25 +891,15 @@ function renderServices() {
           ${COMPARISONS.map(comp => `
             <div class="card p-4 stack-3">
               <div class="row-between">
-                <h3 class="t-base bold" style="margin:0;">${comp.title}</h3>
+                <h3 class="t-base bold" style="margin:0; line-height:1.4;">${comp.title}</h3>
                 <span class="badge soft-warning">${comp.tag}</span>
               </div>
-              <div class="table-wrap">
-                <table>
-                  <thead>
-                    <tr><th>サービス / 機能</th><th>ひとこと役割</th><th>試験での決め手</th></tr>
-                  </thead>
-                  <tbody>
-                    ${comp.rows.map(r => `
-                      <tr>
-                        <td class="bold" style="white-space:nowrap;">${r[0]}</td>
-                        <td class="bold text-primary">${r[1]}</td>
-                        <td class="muted">${r[2]}</td>
-                      </tr>
-                    `).join('')}
-                  </tbody>
-                </table>
-              </div>
+              ${renderResponsiveTable(['サービス / 機能', 'ひとこと役割', '試験での決め手'], comp.rows, {
+                accentSecond: true,
+                desktopAccentSecond: true,
+                desktopMutedThird: true,
+                desktopNoWrapFirst: true
+              })}
             </div>
           `).join('')}
         </div>
@@ -1712,7 +1841,7 @@ function renderExam() {
         ${progress.examHistory.length > 0 ? `
           <div class="card p-5 stack-3">
             <h3 class="t-sm bold" style="margin:0;">受験履歴</h3>
-            <div class="table-wrap">
+            <div class="table-wrap desktop-table">
               <table>
                 <thead><tr><th>日時</th><th>モード</th><th>換算スコア</th><th>正答数</th><th>判定</th></tr></thead>
                 <tbody>
@@ -1728,6 +1857,20 @@ function renderExam() {
                 </tbody>
               </table>
             </div>
+            <div class="m-table-cards">
+              ${progress.examHistory.slice().reverse().slice(0, 10).map(e => `
+                <div class="m-row-card">
+                  <div class="row-between">
+                    <div class="t-xs muted">${e.date} • ${e.mode === 'full' ? 'フル(65問)' : 'ハーフ(30問)'}</div>
+                    <span class="badge ${e.passed ? 'soft-success' : 'soft-error'}">${e.passed ? '合格' : '不合格'}</span>
+                  </div>
+                  <div class="row-between">
+                    <strong class="t-lg tabular">${e.score} <span class="t-xs muted">/ 1000</span></strong>
+                    <span class="t-xs muted tabular">正答 ${e.correct}/${e.total} (${Math.round((e.correct / e.total) * 100)}%)</span>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
           </div>
         ` : ''}
       </div>
@@ -1739,6 +1882,7 @@ function renderExam() {
     const chosen = ui.examAnswers[ui.examIndex] || [];
     const isFlagged = !!ui.examFlags[ui.examIndex];
     const answeredCount = Object.keys(ui.examAnswers).filter(k => (ui.examAnswers[k] || []).length > 0).length;
+    const flaggedCount = Object.keys(ui.examFlags).filter(k => ui.examFlags[k]).length;
 
     return `
       <div class="grid-exam fade-in">
@@ -1767,7 +1911,7 @@ function renderExam() {
               </button>
             </div>
 
-            <div class="t-base bold" style="line-height:1.6;">${q.q}</div>
+            <div class="t-base bold" style="line-height:1.65;">${q.q}</div>
 
             <div class="stack-2">
               ${q.options.map((opt, oi) => {
@@ -1791,21 +1935,27 @@ function renderExam() {
         </div>
 
         <aside class="card p-4 stack-3" style="height:fit-content;">
-          <div class="row-between">
-            <strong class="t-xs">問題ナビゲーター</strong>
-            <button type="button" onclick="abortExam()" class="t-xs bold text-error">中止</button>
-          </div>
-          <div class="nav-grid">
-            ${ui.examQuestions.map((_, i) => {
-              const ans = (ui.examAnswers[i] || []).length > 0;
-              const flg = !!ui.examFlags[i];
-              const cur = i === ui.examIndex;
-              let cls = '';
-              if (ans) cls = 'answered';
-              if (flg) cls = 'flagged';
-              if (cur) cls = 'current';
-              return `<button type="button" onclick="jumpExam(${i})" class="nav-cell ${cls}">${i + 1}${flg ? '⚑' : ''}</button>`;
-            }).join('')}
+          <button type="button" onclick="toggleExamNav()" class="exam-nav-toggle">
+            <span>問題一覧（解答 ${answeredCount}/${ui.examQuestions.length}${flaggedCount ? ` ・ ⚑${flaggedCount}` : ''}）</span>
+            <span>${ui.examNavOpen ? '▲ 閉じる' : '▼ 開く'}</span>
+          </button>
+          <div class="exam-nav-body stack-3" style="display:${ui.examNavOpen ? 'block' : 'none'};">
+            <div class="row-between">
+              <strong class="t-xs">問題ナビゲーター</strong>
+              <button type="button" onclick="abortExam()" class="t-xs bold text-error">中止</button>
+            </div>
+            <div class="nav-grid">
+              ${ui.examQuestions.map((_, i) => {
+                const ans = (ui.examAnswers[i] || []).length > 0;
+                const flg = !!ui.examFlags[i];
+                const cur = i === ui.examIndex;
+                let cls = '';
+                if (ans) cls = 'answered';
+                if (flg) cls = 'flagged';
+                if (cur) cls = 'current';
+                return `<button type="button" onclick="jumpExam(${i})" class="nav-cell ${cls}">${i + 1}${flg ? '⚑' : ''}</button>`;
+              }).join('')}
+            </div>
           </div>
         </aside>
       </div>
@@ -1892,29 +2042,47 @@ function renderExam() {
   `;
 }
 
+function toggleExamNav() {
+  ui.examNavOpen = !ui.examNavOpen;
+  render();
+}
+
 // =========================================================================
 // 8. MAIN RENDER & ACTIONS
 // =========================================================================
+function getActiveMobileGroup(tab) {
+  if (tab === 'lessons' || tab === 'services') return 'learn';
+  if (tab === 'drill' || tab === 'flashcards') return 'practice';
+  return tab;
+}
+
 function render() {
   const main = document.getElementById('app-main');
   if (!main) return;
-  document.querySelectorAll('nav button[data-tab]').forEach(btn => {
+  const activeGroup = getActiveMobileGroup(ui.tab);
+  document.querySelectorAll('.top-nav button[data-tab]').forEach(btn => {
     btn.classList.toggle('active', btn.dataset.tab === ui.tab);
   });
-  if (ui.tab === 'roadmap') main.innerHTML = renderRoadmap();
-  else if (ui.tab === 'lessons') main.innerHTML = renderLessons();
-  else if (ui.tab === 'services') main.innerHTML = renderServices();
-  else if (ui.tab === 'flashcards') main.innerHTML = renderFlashcards();
-  else if (ui.tab === 'drill') main.innerHTML = renderDrill();
-  else if (ui.tab === 'output') main.innerHTML = renderOutputDojo();
-  else if (ui.tab === 'exam') main.innerHTML = renderExam();
+  document.querySelectorAll('.bottom-nav button[data-group]').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.group === activeGroup);
+  });
+  const subnav = renderMobileSubnav();
+  let bodyHtml = '';
+  if (ui.tab === 'roadmap') bodyHtml = renderRoadmap();
+  else if (ui.tab === 'lessons') bodyHtml = renderLessons();
+  else if (ui.tab === 'services') bodyHtml = renderServices();
+  else if (ui.tab === 'flashcards') bodyHtml = renderFlashcards();
+  else if (ui.tab === 'drill') bodyHtml = renderDrill();
+  else if (ui.tab === 'output') bodyHtml = renderOutputDojo();
+  else if (ui.tab === 'exam') bodyHtml = renderExam();
+  main.innerHTML = subnav + bodyHtml;
   updateHeaderScore();
 }
 
 function switchTab(tab) {
   ui.tab = tab;
   render();
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo(0, 0);
 }
 
 // Lessons actions
